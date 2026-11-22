@@ -153,7 +153,8 @@ for m in re.finditer(
 
 for t in sorted(tables_with_insert):
     has_trigger = re.search(
-        rf'CREATE TRIGGER\s+\w+\s+BEFORE INSERT ON public\.{t}\b', all_text, re.I)
+        rf'CREATE TRIGGER\s+\w+\s+BEFORE\s+(INSERT|INSERT\s+OR\s+UPDATE|UPDATE\s+OR\s+INSERT)\s+ON public\.{t}\b',
+        all_text, re.I)
     if not has_trigger:
         problems.append(
             f'{t}: клиент может вставлять строки, но нет BEFORE INSERT триггера — '

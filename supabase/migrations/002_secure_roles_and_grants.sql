@@ -90,6 +90,18 @@ REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.game_results  FROM authenticated;
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.user_stats    FROM authenticated;
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.media_posts   FROM authenticated;
 
+-- Анонимный посетитель: TRIGGER и REFERENCES клиенту не нужны, снимаем.
+-- SELECT оставляем — он безопасен, поскольку все политики написаны только
+-- для TO authenticated, и анонимный запрос всё равно вернёт 0 строк.
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.profiles      FROM anon;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.user_progress FROM anon;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.game_results  FROM anon;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.user_stats    FROM anon;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.media_posts   FROM anon;
+
+-- profiles: DELETE клиенту не нужен (профиль удаляется вместе с аккаунтом).
+REVOKE DELETE ON public.profiles FROM anon, authenticated;
+
 -- user_stats: клиент не пишет вообще. Только SECURITY DEFINER функции.
 REVOKE INSERT, UPDATE, DELETE ON public.user_stats FROM authenticated;
 

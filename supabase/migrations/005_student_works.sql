@@ -268,7 +268,8 @@ CREATE POLICY "works_delete_own" ON public.student_works
 
 -- --- Права: column-level, без полей оценки --------------------------------
 REVOKE ALL ON public.student_works FROM PUBLIC, anon;
-REVOKE INSERT, UPDATE, DELETE ON public.student_works FROM authenticated;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON public.student_works FROM authenticated;
 
 -- Вставка: только автор и содержимое. grade/teacher_comment/reviewed_*
 -- отсутствуют в списке, поэтому получают значения по умолчанию (NULL),

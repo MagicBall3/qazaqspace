@@ -26,7 +26,14 @@
 003_secure_xp.sql
 004_secure_moderation.sql
 005_student_works.sql
+006_harden_insert_privileges.sql
+007_revoke_anon_select.sql
+008_security_advisor_hardening.sql
 ```
+
+Применены 21.11.2026: 000–005 через MCP `apply_migration`, затем 006 и 007
+как дорезка по результатам серверных тестов, затем 008 по замечаниям
+Supabase security advisor.
 
 Порядок не произвольный:
 

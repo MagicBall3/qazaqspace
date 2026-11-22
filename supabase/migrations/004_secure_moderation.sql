@@ -78,11 +78,31 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' THEN
-    IF auth.uid() IS NULL THEN
-      RAISE EXCEPTION 'NOT_AUTHENTICATED' USING ERRCODE = '28000';
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'NOT_AUTHENTICATED' USING ERRCODE = '28000';
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    -- Действие модератора: публикуем как есть.
+    IF public.is_moderator() THEN
+      NEW.moderated_at := COALESCE(NEW.moderated_at, now());
+      NEW.moderated_by := COALESCE(NEW.moderated_by, auth.uid());
+      NEW.created_at := now();
+      NEW.updated_at := now();
+      RETURN NEW;
     END IF;
 
+    -- Обычный автор: новая публикация всегда ждёт модерации.
+    NEW.author_id    := auth.uid();
+    NEW.status       := 'pending';
+    NEW.moderated_at := NULL;
+    NEW.moderated_by := NULL;
+    NEW.created_at   := now();
+    NEW.updated_at   := now();
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
     -- Действие модератора (в том числе moderate_post): не вмешиваемся.
     IF public.is_moderator() THEN
       NEW.updated_at := now();
@@ -104,6 +124,7 @@ BEGIN
     END IF;
 
     NEW.updated_at := now();
+    RETURN NEW;
   END IF;
 
   RETURN NEW;
@@ -112,13 +133,21 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_media_posts_author_edit ON public.media_posts;
 CREATE TRIGGER trg_media_posts_author_edit
-  BEFORE UPDATE ON public.media_posts
+  BEFORE INSERT OR UPDATE ON public.media_posts
   FOR EACH ROW EXECUTE FUNCTION public.enforce_pending_on_author_edit();
 
 -- --- 3. Права: автор правит только содержимое ------------------------------
 REVOKE UPDATE ON public.media_posts FROM authenticated;
 GRANT UPDATE (title, content, post_type) ON public.media_posts TO authenticated;
-GRANT SELECT, INSERT, DELETE ON public.media_posts TO authenticated;
+
+-- INSERT только на колонки автора и содержимого. Без column-level гранта
+-- табличный INSERT позволял создать публикацию сразу со status='approved'
+-- и подставленным moderated_by, то есть опубликовать себя без модерации.
+REVOKE INSERT ON public.media_posts FROM authenticated;
+GRANT INSERT (author_id, title, content, post_type)
+  ON public.media_posts TO authenticated;
+
+GRANT SELECT, DELETE ON public.media_posts TO authenticated;
 
 -- --- 4. SELECT-политики ---------------------------------------------------
 DROP POLICY IF EXISTS "posts_select_all" ON public.media_posts;
